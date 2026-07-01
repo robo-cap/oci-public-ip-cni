@@ -1,0 +1,15 @@
+OCI Public IP CNI has been installed in namespace {{ .Release.Namespace }}.
+
+Required OCI values:
+- oci.compartmentId: {{ .Values.oci.compartmentId }}
+- oci.privateRouteTableId: {{ .Values.oci.privateRouteTableId }}
+- oci.publicRouteTableId: {{ .Values.oci.publicRouteTableId }}
+
+Annotate a pod with:
+  {{ .Values.cni.enabledAnnotation }}: "true"
+
+Check controller:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "oci-public-ip-cni.fullname" . }}-controller
+
+Check installer:
+  kubectl -n {{ .Release.Namespace }} rollout status daemonset/{{ include "oci-public-ip-cni.fullname" . }}

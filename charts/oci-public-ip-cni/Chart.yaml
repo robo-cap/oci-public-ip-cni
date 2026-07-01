@@ -1,0 +1,6 @@
+apiVersion: v2
+name: oci-public-ip-cni
+description: Chained CNI plugin that maps OCI reserved public IPs to pod secondary private IPs.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oci-public-ip-cni-controller
+  namespace: kube-system
+  labels:
+    app: oci-public-ip-cni-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oci-public-ip-cni-controller
+  template:
+    metadata:
+      labels:
+        app: oci-public-ip-cni-controller
+    spec:
+      serviceAccountName: oci-public-ip-cni
+      priorityClassName: system-cluster-critical
+      hostNetwork: true
+      containers:
+      - name: reconcile
+        image: ghcr.io/robo-cap/oci-public-ip-cni:latest
+        imagePullPolicy: Always
+        command:
+        - /oci-public-ip
+        - reconcile
+        env:
+        - name: PUBLIC_IP_CNI_OCI_AUTH_TYPE
+          value: instance_principal
+        - name: PUBLIC_IP_CNI_RECONCILE_INTERVAL
+          value: 30s
+        - name: PUBLIC_IP_CNI_LEADER_ELECTION
+          value: "true"
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        resources:
+          requests:
+            cpu: 5m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 128Mi
+        volumeMounts:
+        - name: host-ca-certs
+          mountPath: /etc/ssl/certs
+          readOnly: true
+      volumes:
+      - name: host-ca-certs
+        hostPath:
+          path: /etc/ssl/certs
+          type: Directory

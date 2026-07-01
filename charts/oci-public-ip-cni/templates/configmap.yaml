@@ -1,0 +1,36 @@
+{{- $compartmentID := required "oci.compartmentId is required" .Values.oci.compartmentId -}}
+{{- $privateRouteTableID := required "oci.privateRouteTableId is required" .Values.oci.privateRouteTableId -}}
+{{- $publicRouteTableID := required "oci.publicRouteTableId is required" .Values.oci.publicRouteTableId -}}
+{{- $publicPlugin := dict
+  "cniVersion" .Values.cni.cniVersion
+  "type" "oci-public-ip"
+  "enabledAnnotation" .Values.cni.enabledAnnotation
+  "compartmentId" $compartmentID
+  "privateRouteTableId" $privateRouteTableID
+  "publicRouteTableId" $publicRouteTableID
+  "kubeconfigPath" .Values.cni.kubeconfigPath
+  "ociAuthType" .Values.oci.authType
+  "waitTimeoutSeconds" (int .Values.cni.waitTimeoutSeconds)
+  "pollIntervalSeconds" (int .Values.cni.pollIntervalSeconds)
+-}}
+{{- if .Values.oci.publicIpPoolId }}
+{{- $_ := set $publicPlugin "publicIpPoolId" .Values.oci.publicIpPoolId -}}
+{{- end }}
+{{- if .Values.oci.clusterId }}
+{{- $_ := set $publicPlugin "clusterId" .Values.oci.clusterId -}}
+{{- end }}
+{{- $plugins := list
+  (dict "cniVersion" .Values.cni.cniVersion "type" "oci-ipvlan" "mode" .Values.cni.ipvlan.mode "ipam" (dict "type" .Values.cni.ipvlan.ipamType))
+  (dict "cniVersion" .Values.cni.cniVersion "type" "oci-ptp" "containerInterface" .Values.cni.ptp.containerInterface "mtu" (int .Values.cni.ptp.mtu))
+  $publicPlugin
+-}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "oci-public-ip-cni.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "oci-public-ip-cni.labels" . | nindent 4 }}
+data:
+  cni-conf.json: |
+    {{- dict "name" .Values.cni.name "cniVersion" .Values.cni.cniVersion "plugins" $plugins | toPrettyJson | nindent 4 }}

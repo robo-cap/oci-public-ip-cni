@@ -1,0 +1,147 @@
+# Container image for both the host installer DaemonSet and the cleanup
+# controller Deployment.
+image:
+  # Image repository without the tag.
+  repository: ghcr.io/robo-cap/oci-public-ip-cni
+  # Image tag to deploy.
+  tag: latest
+  # Use Always when reusing a mutable tag during development. Use IfNotPresent
+  # or a digest-pinned image for reproducible production installs.
+  pullPolicy: Always
+
+# Optional name overrides for Helm-generated resource names.
+nameOverride: ""
+fullnameOverride: ""
+
+oci:
+  # OCI auth mode used by the plugin. "instance_principal" is intended for OKE
+  # worker nodes in a dynamic group. Any other value uses the OCI SDK default
+  # config provider.
+  authType: instance_principal
+  # REQUIRED. Compartment where reserved public IPs are created.
+  compartmentId: ""
+  # REQUIRED. Route table OCID restored on CNI DEL and controller cleanup.
+  # This is the normal private/default route table for pods without public IPs.
+  privateRouteTableId: ""
+  # REQUIRED. Route table OCID assigned to the pod private IP before creating
+  # the reserved public IP.
+  publicRouteTableId: ""
+  # Optional. Public IP pool OCID to allocate reserved public IPs from.
+  # Leave empty to let OCI allocate from the default public IP pool.
+  publicIpPoolId: ""
+  # Optional. Freeform tag value added to created public IPs as "cluster-id".
+  # Useful when one OCI compartment contains multiple clusters.
+  clusterId: ""
+
+cni:
+  # CNI network name. This should match the existing OCI chained CNI network.
+  name: oci
+  # CNI spec version used in the generated conflist.
+  cniVersion: 0.3.1
+  # Pod annotation that enables public IP assignment for a pod.
+  enabledAnnotation: oci.oraclecloud.com/public-ip
+  # Host path, from the CNI binary's perspective, to the kubeconfig written by
+  # the installer.
+  kubeconfigPath: /etc/oci-public-ip/kubeconfig
+  # Max seconds CNI ADD waits for OCI to report the public IP as ASSIGNED.
+  # Pod sandbox creation is blocked until this succeeds or times out.
+  waitTimeoutSeconds: 120
+  # Seconds between OCI public IP assignment polls.
+  pollIntervalSeconds: 2
+  # Existing OCI CNI ipvlan plugin settings emitted before oci-public-ip in the
+  # chained conflist.
+  ipvlan:
+    mode: l2
+    ipamType: oci-ipam
+  # Existing OCI CNI ptp plugin settings emitted before oci-public-ip in the
+  # chained conflist.
+  ptp:
+    containerInterface: ptp-veth0
+    mtu: 9000
+
+rbac:
+  # Create ClusterRole and ClusterRoleBinding for the CNI and controller.
+  create: true
+
+serviceAccount:
+  # Create the service account used by both installer and controller.
+  create: true
+  # Optional existing service account name. Used when serviceAccount.create=false.
+  name: ""
+
+installer:
+  # Install the per-node DaemonSet that copies the binary, CNI config, and
+  # kubeconfig/token material onto every node.
+  enabled: true
+  # Priority class for the node-level installer.
+  priorityClassName: system-node-critical
+  # Use host networking so the installer can reliably reach the API server from
+  # node-critical contexts.
+  hostNetwork: true
+  # Node selector for nodes that should receive the host-side CNI binary/config.
+  nodeSelector:
+    kubernetes.io/os: linux
+  # Tolerations so the installer runs on all schedulable Linux nodes, including
+  # tainted infrastructure nodes.
+  tolerations:
+  - operator: Exists
+  # Host directories mounted by the installer.
+  hostPaths:
+    # Host CNI binary directory.
+    cniBin: /opt/cni/bin
+    # Host CNI network config directory.
+    cniNetd: /etc/cni/net.d
+    # Host directory where kubeconfig, token, and CA are written.
+    hostConfig: /etc/oci-public-ip
+  # Paths used inside the installer container. The /host paths correspond to
+  # mounted hostPath volumes.
+  installPaths:
+    # Source binary path inside the image.
+    binarySrc: /oci-public-ip
+    # Destination binary path on the host via the mounted cniBin volume.
+    binaryDst: /host/opt/cni/bin/oci-public-ip
+    # Source generated CNI conflist path from the ConfigMap mount.
+    configSrc: /config/cni-conf.json
+    # Destination CNI conflist path on the host. Change this if your cluster
+    # uses a different conflist filename/order.
+    configDst: /host/etc/cni/net.d/10-oci.conflist
+    # Destination host config directory via the mounted hostConfig volume.
+    hostConfigDir: /host/etc/oci-public-ip
+  # Installer resource requests and limits.
+  resources:
+    requests:
+      cpu: 1m
+      memory: 8Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+controller:
+  # Install the cluster-scoped cleanup/reconciliation controller.
+  enabled: true
+  # Number of controller pods. Keep leaderElection=true before increasing this.
+  replicas: 1
+  # Priority class for the controller.
+  priorityClassName: system-cluster-critical
+  # Use host networking for instance-principal metadata access and API reachability
+  # consistency with the installer.
+  hostNetwork: true
+  # How often the controller scans PodPublicIPAssociation records.
+  reconcileInterval: 30s
+  # Enable Kubernetes Lease leader election. Required if replicas > 1.
+  leaderElection: true
+  # Mount the node OS CA trust store into the scratch controller image. Required
+  # for OCI SDK HTTPS calls because the published image does not include a CA
+  # bundle.
+  hostCACerts:
+    enabled: true
+    hostPath: /etc/ssl/certs
+    mountPath: /etc/ssl/certs
+  # Controller resource requests and limits.
+  resources:
+    requests:
+      cpu: 5m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi

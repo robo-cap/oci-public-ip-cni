@@ -1,0 +1,4 @@
+bin/
+*.cover
+coverage.out
+.DS_Store

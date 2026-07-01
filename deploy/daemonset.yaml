@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: oci-public-ip-cni
+  namespace: kube-system
+  labels:
+    app: oci-public-ip-cni
+spec:
+  selector:
+    matchLabels:
+      app: oci-public-ip-cni
+  template:
+    metadata:
+      labels:
+        app: oci-public-ip-cni
+    spec:
+      serviceAccountName: oci-public-ip-cni
+      hostNetwork: true
+      priorityClassName: system-node-critical
+      tolerations:
+      - operator: Exists
+      nodeSelector:
+        kubernetes.io/os: linux
+      containers:
+      - name: install
+        image: ghcr.io/robo-cap/oci-public-ip-cni:latest
+        imagePullPolicy: Always
+        command:
+        - /oci-public-ip
+        - install
+        securityContext:
+          runAsUser: 0
+        resources:
+          requests:
+            cpu: 1m
+            memory: 8Mi
+          limits:
+            cpu: 50m
+            memory: 64Mi
+        volumeMounts:
+        - name: cni-bin
+          mountPath: /host/opt/cni/bin
+        - name: cni-netd
+          mountPath: /host/etc/cni/net.d
+        - name: config
+          mountPath: /config
+        - name: host-config
+          mountPath: /host/etc/oci-public-ip
+      volumes:
+      - name: cni-bin
+        hostPath:
+          path: /opt/cni/bin
+      - name: cni-netd
+        hostPath:
+          path: /etc/cni/net.d
+      - name: config
+        configMap:
+          name: oci-public-ip-cni-config
+      - name: host-config
+        hostPath:
+          path: /etc/oci-public-ip
+          type: DirectoryOrCreate

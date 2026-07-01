@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oci-public-ip-cni-config
+  namespace: kube-system
+data:
+  cni-conf.json: |
+    {
+      "name": "oci",
+      "cniVersion": "0.3.1",
+      "plugins": [
+        {
+          "cniVersion": "0.3.1",
+          "type": "oci-ipvlan",
+          "mode": "l2",
+          "ipam": { "type": "oci-ipam" }
+        },
+        {
+          "cniVersion": "0.3.1",
+          "type": "oci-ptp",
+          "containerInterface": "ptp-veth0",
+          "mtu": 9000
+        },
+        {
+          "cniVersion": "0.3.1",
+          "type": "oci-public-ip",
+          "enabledAnnotation": "oci.oraclecloud.com/public-ip",
+          "compartmentId": "REPLACE_WITH_PUBLIC_IP_COMPARTMENT_OCID",
+          "privateRouteTableId": "REPLACE_WITH_PRIVATE_ROUTE_TABLE_OCID",
+          "publicRouteTableId": "REPLACE_WITH_PUBLIC_ROUTE_TABLE_OCID",
+          "kubeconfigPath": "/etc/oci-public-ip/kubeconfig",
+          "ociAuthType": "instance_principal",
+          "waitTimeoutSeconds": 120,
+          "pollIntervalSeconds": 2
+        }
+      ]
+    }

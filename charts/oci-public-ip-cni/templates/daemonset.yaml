@@ -1,0 +1,72 @@
+{{- if .Values.installer.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "oci-public-ip-cni.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "oci-public-ip-cni.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ include "oci-public-ip-cni.fullname" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "oci-public-ip-cni.fullname" . }}
+        {{- include "oci-public-ip-cni.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: installer
+    spec:
+      serviceAccountName: {{ include "oci-public-ip-cni.serviceAccountName" . }}
+      hostNetwork: {{ .Values.installer.hostNetwork }}
+      priorityClassName: {{ .Values.installer.priorityClassName }}
+      tolerations:
+        {{- toYaml .Values.installer.tolerations | nindent 8 }}
+      nodeSelector:
+        {{- toYaml .Values.installer.nodeSelector | nindent 8 }}
+      containers:
+      - name: install
+        image: {{ include "oci-public-ip-cni.image" . }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+        - /oci-public-ip
+        - install
+        env:
+        - name: PUBLIC_IP_CNI_BINARY_SRC
+          value: {{ .Values.installer.installPaths.binarySrc | quote }}
+        - name: PUBLIC_IP_CNI_BINARY_DST
+          value: {{ .Values.installer.installPaths.binaryDst | quote }}
+        - name: PUBLIC_IP_CNI_CONFIG_SRC
+          value: {{ .Values.installer.installPaths.configSrc | quote }}
+        - name: PUBLIC_IP_CNI_CONFIG_DST
+          value: {{ .Values.installer.installPaths.configDst | quote }}
+        - name: PUBLIC_IP_CNI_HOST_CONFIG_DIR
+          value: {{ .Values.installer.installPaths.hostConfigDir | quote }}
+        securityContext:
+          runAsUser: 0
+        resources:
+          {{- toYaml .Values.installer.resources | nindent 10 }}
+        volumeMounts:
+        - name: cni-bin
+          mountPath: /host/opt/cni/bin
+        - name: cni-netd
+          mountPath: /host/etc/cni/net.d
+        - name: config
+          mountPath: /config
+        - name: host-config
+          mountPath: /host/etc/oci-public-ip
+      volumes:
+      - name: cni-bin
+        hostPath:
+          path: {{ .Values.installer.hostPaths.cniBin | quote }}
+      - name: cni-netd
+        hostPath:
+          path: {{ .Values.installer.hostPaths.cniNetd | quote }}
+      - name: config
+        configMap:
+          name: {{ include "oci-public-ip-cni.fullname" . }}-config
+      - name: host-config
+        hostPath:
+          path: {{ .Values.installer.hostPaths.hostConfig | quote }}
+          type: DirectoryOrCreate
+{{- end }}

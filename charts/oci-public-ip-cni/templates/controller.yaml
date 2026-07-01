@@ -1,0 +1,58 @@
+{{- if .Values.controller.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "oci-public-ip-cni.fullname" . }}-controller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "oci-public-ip-cni.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+spec:
+  replicas: {{ .Values.controller.replicas }}
+  selector:
+    matchLabels:
+      app: {{ include "oci-public-ip-cni.fullname" . }}-controller
+  template:
+    metadata:
+      labels:
+        app: {{ include "oci-public-ip-cni.fullname" . }}-controller
+        {{- include "oci-public-ip-cni.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: controller
+    spec:
+      serviceAccountName: {{ include "oci-public-ip-cni.serviceAccountName" . }}
+      priorityClassName: {{ .Values.controller.priorityClassName }}
+      hostNetwork: {{ .Values.controller.hostNetwork }}
+      containers:
+      - name: reconcile
+        image: {{ include "oci-public-ip-cni.image" . }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+        - /oci-public-ip
+        - reconcile
+        env:
+        - name: PUBLIC_IP_CNI_OCI_AUTH_TYPE
+          value: {{ .Values.oci.authType | quote }}
+        - name: PUBLIC_IP_CNI_RECONCILE_INTERVAL
+          value: {{ .Values.controller.reconcileInterval | quote }}
+        - name: PUBLIC_IP_CNI_LEADER_ELECTION
+          value: {{ .Values.controller.leaderElection | quote }}
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        resources:
+          {{- toYaml .Values.controller.resources | nindent 10 }}
+        {{- if .Values.controller.hostCACerts.enabled }}
+        volumeMounts:
+        - name: host-ca-certs
+          mountPath: {{ .Values.controller.hostCACerts.mountPath | quote }}
+          readOnly: true
+        {{- end }}
+      {{- if .Values.controller.hostCACerts.enabled }}
+      volumes:
+      - name: host-ca-certs
+        hostPath:
+          path: {{ .Values.controller.hostCACerts.hostPath | quote }}
+          type: Directory
+      {{- end }}
+{{- end }}
