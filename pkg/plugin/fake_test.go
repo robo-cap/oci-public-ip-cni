@@ -7,12 +7,10 @@ import (
 )
 
 type fakeKube struct {
-	mu                    sync.Mutex
-	pod                   *Pod
-	assocs                map[string]*Association
-	deleted               []string
-	getAssociationMisses  int
-	updateStatusCallCount int
+	mu                   sync.Mutex
+	pod                  *Pod
+	assocs               map[string]*Association
+	getAssociationMisses int
 }
 
 func newFakeKube(pod *Pod) *fakeKube {
@@ -87,7 +85,6 @@ func (f *fakeKube) UpdateAssociationStatus(ctx context.Context, name, phase, pub
 	if !ok {
 		return ErrNotFound
 	}
-	f.updateStatusCallCount++
 	a.Phase = phase
 	a.PublicIPID = publicIPID
 	a.PublicIPAddress = publicIPAddress
@@ -108,7 +105,6 @@ func (f *fakeKube) DeleteAssociation(ctx context.Context, name string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.assocs, name)
-	f.deleted = append(f.deleted, name)
 	return nil
 }
 

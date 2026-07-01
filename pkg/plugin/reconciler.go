@@ -113,9 +113,9 @@ func (r *Reconciler) shouldCleanup(ctx context.Context, record *Association) (bo
 	if pod.UID != "" && record.PodUID != "" && pod.UID != record.PodUID {
 		return true, nil
 	}
-	if record.Phase == PhaseFailed {
-		return false, nil
-	}
+	// Keep live records, including PhaseFailed records. A failed ADD for a live
+	// sandbox must remain visible for operators; reconciliation cannot re-run CNI
+	// ADD and must not silently delete the requested public IP association state.
 	return false, nil
 }
 

@@ -24,14 +24,12 @@ func retry(ctx context.Context, cfg RetryConfig, fn func() error) error {
 	if cfg.Max <= 0 {
 		cfg.Max = defaultRetry.Max
 	}
-	var last error
 	delay := cfg.Initial
 	for attempt := 1; attempt <= cfg.Attempts; attempt++ {
 		err := fn()
 		if err == nil {
 			return nil
 		}
-		last = err
 		if !isRetryable(err) || attempt == cfg.Attempts {
 			return err
 		}
@@ -50,7 +48,7 @@ func retry(ctx context.Context, cfg RetryConfig, fn func() error) error {
 			delay = cfg.Max
 		}
 	}
-	return last
+	return nil
 }
 
 func retryValue[T any](ctx context.Context, cfg RetryConfig, fn func() (T, error)) (T, error) {
