@@ -23,7 +23,7 @@ spec:
         kubernetes.io/os: linux
       containers:
       - name: install
-        image: ghcr.io/robo-cap/oci-public-ip-cni:latest
+        image: docker.io/robocap/oci-public-ip-cni:latest
         imagePullPolicy: Always
         command:
         - /oci-public-ip

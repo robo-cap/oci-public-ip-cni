@@ -1,4 +1,4 @@
-IMAGE ?= ghcr.io/robo-cap/oci-public-ip-cni:latest
+IMAGE ?= docker.io/robocap/oci-public-ip-cni:latest
 
 .PHONY: test build image push
 

@@ -3,6 +3,16 @@
 This chart installs the OCI public IP CNI wrapper, its CRD, Kubernetes RBAC,
 the per-node installer DaemonSet, and the cluster-scoped cleanup controller.
 
+## Prerequisites
+
+- The cluster must use OCI Native Pod Networking / OCI Native CNI / NPN.
+- Pods that request public IPs must receive secondary private IPs from a public
+  subnet.
+- `oci.publicRouteTableId` should point to a route table that sends internet
+  traffic through an Internet Gateway.
+- `oci.privateRouteTableId` should point to the normal/default route table used
+  when no public IP is mapped.
+
 ## Install
 
 ```sh
@@ -31,7 +41,7 @@ If using a public IP pool:
 
 | Value | Default |
 | --- | --- |
-| `image.repository` | `ghcr.io/robo-cap/oci-public-ip-cni` |
+| `image.repository` | `docker.io/robocap/oci-public-ip-cni` |
 | `image.tag` | `latest` |
 | `oci.authType` | `instance_principal` |
 | `oci.publicIpPoolId` | empty |

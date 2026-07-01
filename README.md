@@ -20,11 +20,22 @@ and then matching the pod IP to a secondary private IP on that VNIC.
 It is not compatible with non-NPN OCI CNI modes or third-party CNIs that do not
 create OCI `NativePodNetwork` objects for pods.
 
+## Prerequisites
+
+- The cluster must use OCI Native Pod Networking / OCI Native CNI / NPN.
+- Pods that request public IPs must receive secondary private IPs from a public
+  subnet. The plugin can attach a reserved public IP and switch the private IP's
+  `routeTableId`, but the underlying subnet must be suitable for public
+  internet routing.
+- The configured public route table must route through an Internet Gateway, and
+  the configured private route table should represent the normal/default pod
+  routing state used after cleanup.
+
 ## Build
 
 ```sh
 make test
-make image push IMAGE=ghcr.io/robo-cap/oci-public-ip-cni:latest
+make image push IMAGE=docker.io/robocap/oci-public-ip-cni:latest
 ```
 
 ## Deploy
